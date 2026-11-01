@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treasure Hunt - Game</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div>
+        <h1 id="mapTitle">Loading...</h1>
+        <p class="subtitle">Walk onto a treasure to collect it. Other players are racing you!</p>
+      </div>
+      <button class="btn btn-ghost" onclick="leaveMap()">← Leave map</button>
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <div class="game-layout">
+      <div class="card">
+        <div class="board-wrap"><div id="board" class="board"></div></div>
+        <div class="dpad">
+          <button class="up" onclick="step(0,-1)">▲</button>
+          <button class="left" onclick="step(-1,0)">◀</button>
+          <button class="down" onclick="step(0,1)">▼</button>
+          <button class="right" onclick="step(1,0)">▶</button>
+        </div>
+        <div class="hint">Use <b>W A S D</b> or the <b>arrow keys</b></div>
+      </div>
+
+      <div class="side">
+        <div class="card">
+          <h3>Your score</h3>
+          <div class="score-big" id="score">0</div>
+          <div style="color:var(--muted)" id="tcount">0 treasures</div>
+        </div>
+        <div class="card"><h3>Players here</h3><ul class="list" id="players"></ul></div>
+        <div class="card"><h3>Treasures</h3><ul class="list" id="tlist"></ul></div>
+        <div class="card"><h3>Activity</h3><div class="log" id="log"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = ["#e5484d", "#2fb36d", "#f5a524", "#a855f7", "#0ea5e9", "#ec4899", "#14b8a6"];
+    let state = null;
+    let pos = { x: 0, y: 0 };
+    let busy = false;
+
+    async function init() {
+      const me = await renderNavbar("home");
+      if (!me) return;
+      await refresh(true);
+      setInterval(() => refresh(false), 1000);
+    }
+
+    async function refresh(first) {
+      try {
+        const s = await api("/api/game/map");
+        state = s;
+        const mine = s.players.find(p => p.you);
+        if (mine && !busy) pos = { x: mine.x, y: mine.y };
+        render();
+      } catch (e) {
+        if (first) window.location.href = "/home.html";   // not on a map
+      }
+    }
+
+    function render() {
+      document.getElementById("mapTitle").textContent = state.emoji + " " + state.name;
+      document.getElementById("score").textContent = state.myScore;
+      document.getElementById("tcount").textContent = state.myTreasures + " treasure" + (state.myTreasures === 1 ? "" : "s");
+
+      const board = document.getElementById("board");
+      board.style.gridTemplateColumns = `repeat(${state.width}, 1fr)`;
+
+      let html = "";
+      for (let y = 0; y < state.height; y++) {
+        for (let x = 0; x < state.width; x++) {
+          const t = state.treasures.find(t => t.x === x && t.y === y);
+          let cls = "cell", inner = "";
+          if (t) {
+            cls += " treasure" + (t.collected ? " taken" : "");
+            inner += t.emoji + `<span class="tpts">${t.points}</span>`;
+          }
+          state.players.filter(p => (p.you ? pos.x === x && pos.y === y : p.x === x && p.y === y))
+            .forEach(p => {
+              const color = COLORS[p.userId % COLORS.length];
+              inner += `<div class="avatar ${p.you ? "you" : ""}" style="--other:${color}" title="${escapeHtml(p.name || "")}">` +
+                       `${escapeHtml((p.name || "?").charAt(0).toUpperCase())}</div>`;
+            });
+          html += `<div class="${cls}">${inner}</div>`;
+        }
+      }
+      board.innerHTML = html;
+
+      document.getElementById("players").innerHTML = state.players.map(p =>
+        `<li><span>${escapeHtml(p.name || "?")}${p.you ? " (you)" : ""}</span></li>`).join("");
+
+      document.getElementById("tlist").innerHTML = state.treasures.map(t =>
+        `<li class="${t.collected ? "done" : ""}"><span>${t.emoji} ${escapeHtml(t.name)}</span>` +
+        `<span>${t.collected ? escapeHtml(t.collectedByName || "") : "+" + t.points}</span></li>`).join("");
+    }
+
+    async function step(dx, dy) {
+      if (!state || busy) return;
+      const nx = pos.x + dx, ny = pos.y + dy;
+      if (nx < 0 || ny < 0 || nx >= state.width || ny >= state.height) return;
+      busy = true;
+      try {
+        await api("/api/game/move", "POST", { x: nx, y: ny });
+        pos = { x: nx, y: ny };
+        const t = state.treasures.find(t => t.x === nx && t.y === ny && !t.collected);
+        if (t) {
+          try {
+            const r = await api("/api/game/collect/" + t.id, "POST");
+            log(r.message, "good");
+          } catch (e) {
+            log(e.message, "bad");
+          }
+        }
+        await refresh(false);
+      } catch (e) {
+        log(e.message, "bad");
+      } finally {
+        busy = false;
+        render();
+      }
+    }
+
+    function log(text, cls) {
+      const box = document.getElementById("log");
+      const d = document.createElement("div");
+      d.className = cls || "";
+      d.textContent = text;
+      box.prepend(d);
+    }
+
+    async function leaveMap() {
+      try { await api("/api/game/leave", "POST"); } catch (e) {}
+      window.location.href = "/home.html";
+    }
+
+    document.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      const map = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1],
+                    a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+      if (map[k]) { e.preventDefault(); step(map[k][0], map[k][1]); }
+    });
+
+    init();
+  </script>
+</body>
+</html>

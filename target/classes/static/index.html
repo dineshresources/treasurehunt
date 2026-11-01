@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treasure Hunt - Login</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <div class="auth-wrap">
+    <button class="theme-toggle auth-theme" id="themeBtn" onclick="toggleTheme()"></button>
+
+    <div class="card auth-card">
+      <div class="auth-logo">🗺️</div>
+      <div class="auth-title">Treasure Hunt</div>
+      <div class="auth-sub">Explore maps. Collect treasure. Beat your friends.</div>
+
+      <div class="tabs">
+        <button id="tabLogin" class="active" onclick="showTab('login')">Login</button>
+        <button id="tabSignup" onclick="showTab('signup')">Sign Up</button>
+      </div>
+
+      <div id="msg" class="msg"></div>
+
+      <!-- Login form -->
+      <div id="loginForm">
+        <div class="field"><label>Username</label><input id="lUser" autocomplete="username"></div>
+        <div class="field"><label>Password</label><input id="lPass" type="password" autocomplete="current-password"></div>
+        <button class="btn" onclick="doLogin()">Login</button>
+      </div>
+
+      <!-- Signup form -->
+      <div id="signupForm" class="hidden">
+        <div class="field"><label>Username</label><input id="sUser" autocomplete="username"></div>
+        <div class="field"><label>In-game name</label><input id="sName"></div>
+        <div class="field"><label>Password</label><input id="sPass" type="password" autocomplete="new-password"></div>
+        <button class="btn" onclick="doSignup()">Create account</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("themeBtn").textContent = themeIcon();
+
+    function showMsg(text, ok) {
+      const m = document.getElementById("msg");
+      m.textContent = text;
+      m.className = "msg " + (ok ? "ok" : "error");
+    }
+
+    function showTab(which) {
+      const login = which === "login";
+      document.getElementById("loginForm").classList.toggle("hidden", !login);
+      document.getElementById("signupForm").classList.toggle("hidden", login);
+      document.getElementById("tabLogin").classList.toggle("active", login);
+      document.getElementById("tabSignup").classList.toggle("active", !login);
+      document.getElementById("msg").className = "msg";
+    }
+
+    async function doLogin() {
+      try {
+        await api("/api/auth/login", "POST", {
+          username: document.getElementById("lUser").value,
+          password: document.getElementById("lPass").value
+        });
+        window.location.href = "/home.html";
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    async function doSignup() {
+      try {
+        const username = document.getElementById("sUser").value;
+        const password = document.getElementById("sPass").value;
+        await api("/api/auth/signup", "POST", {
+          username, password,
+          inGameName: document.getElementById("sName").value
+        });
+        // log in right away
+        await api("/api/auth/login", "POST", { username, password });
+        window.location.href = "/home.html";
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    // Press Enter to submit
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      const loginVisible = !document.getElementById("loginForm").classList.contains("hidden");
+      loginVisible ? doLogin() : doSignup();
+    });
+
+    // Already logged in? Skip straight to home.
+    api("/api/auth/me").then(() => window.location.href = "/home.html").catch(() => {});
+  </script>
+</body>
+</html>

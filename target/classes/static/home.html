@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treasure Hunt - Home</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container">
+    <h1 id="welcome">Welcome</h1>
+    <p class="subtitle">Pick a map to start hunting, or jump into the busiest one.</p>
+
+    <div id="msg" class="msg"></div>
+    <div id="grid" class="map-grid"></div>
+  </div>
+
+  <script>
+    async function init() {
+      const me = await renderNavbar("home");
+      if (!me) return;
+      document.getElementById("welcome").textContent = "Welcome, " + me.inGameName + " 👋";
+      await loadMaps();
+      setInterval(loadMaps, 5000);   // live player counts
+    }
+
+    async function loadMaps() {
+      try {
+        const maps = await api("/api/game/maps");
+        const grid = document.getElementById("grid");
+
+        const cards = maps.map(m => `
+          <div class="map-card" style="--c:${m.color}" onclick="join(${m.id})">
+            <div class="map-emoji">${m.emoji}</div>
+            <div class="map-name">${escapeHtml(m.name)}</div>
+            <div class="map-desc">${escapeHtml(m.description)}</div>
+            <div class="map-stats">
+              <span class="pill ${m.activePlayers > 0 ? "live" : ""}">👥 ${m.activePlayers} playing</span>
+              <span class="pill">💰 ${m.treasuresLeft}/${m.totalTreasures} left</span>
+            </div>
+            <button class="btn">Play</button>
+          </div>`).join("");
+
+        const quick = `
+          <div class="map-card quick" onclick="join(null)">
+            <div class="map-emoji">⚡</div>
+            <div class="map-name">Quick Play</div>
+            <div class="map-desc">Join the map with the most players. If it's a tie, we pick one at random.</div>
+            <button class="btn">Find a game</button>
+          </div>`;
+
+        grid.innerHTML = cards + quick;
+      } catch (e) {
+        showMsg(e.message);
+      }
+    }
+
+    async function join(mapId) {
+      try {
+        await api("/api/game/start", "POST", mapId === null ? {} : { mapId });
+        window.location.href = "/game.html";
+      } catch (e) { showMsg(e.message); }
+    }
+
+    function showMsg(text) {
+      const m = document.getElementById("msg");
+      m.textContent = text;
+      m.className = "msg error";
+    }
+
+    init();
+  </script>
+</body>
+</html>

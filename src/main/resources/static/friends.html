@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treasure Hunt - Friends</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <div class="container">
+    <h1>👥 Friends</h1>
+    <p class="subtitle">Add friends by their username. You become friends once they accept.</p>
+
+    <div id="msg" class="msg"></div>
+
+    <div class="card">
+      <div class="add-row">
+        <input id="target" placeholder="Enter a username (e.g. alice)" autocomplete="off">
+        <button class="btn" onclick="sendRequest()">Send request</button>
+      </div>
+    </div>
+
+    <div class="section-title">📩 Requests received <span id="inCount" class="badge-count" style="display:none"></span></div>
+    <div class="card" id="incoming"></div>
+
+    <div class="section-title">🤝 Your friends</div>
+    <div class="card" id="friends"></div>
+
+    <div class="section-title">📤 Requests sent</div>
+    <div class="card" id="outgoing"></div>
+  </div>
+
+  <script>
+    function showMsg(text, ok) {
+      const m = document.getElementById("msg");
+      m.textContent = text;
+      m.className = "msg " + (ok ? "ok" : "error");
+      setTimeout(() => m.className = "msg", 4000);
+    }
+
+    async function init() {
+      const me = await renderNavbar("friends");
+      if (!me) return;
+      await load();
+      setInterval(load, 4000);
+    }
+
+    async function load() {
+      try {
+        const o = await api("/api/friends");
+        renderIncoming(o.incoming);
+        renderFriends(o.friends);
+        renderOutgoing(o.outgoing);
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    function avatar(name, online) {
+      const dot = online === undefined ? "" : `<span class="dot ${online ? "on" : ""}"></span>`;
+      return `<div class="f-avatar">${escapeHtml(name.charAt(0).toUpperCase())}${dot}</div>`;
+    }
+
+    function renderIncoming(list) {
+      const badge = document.getElementById("inCount");
+      badge.style.display = list.length ? "inline-block" : "none";
+      badge.textContent = list.length;
+      document.getElementById("incoming").innerHTML = list.length ? list.map(r => `
+        <div class="friend-row">
+          ${avatar(r.inGameName)}
+          <div class="f-info"><div class="f-name">${escapeHtml(r.inGameName)}</div>
+            <div class="f-sub">@${escapeHtml(r.username)} wants to be your friend</div></div>
+          <div class="f-actions">
+            <button class="btn btn-success btn-sm" onclick="act(${r.friendshipId}, 'accept')">Accept</button>
+            <button class="btn btn-ghost btn-sm" onclick="act(${r.friendshipId}, 'decline')">Decline</button>
+          </div>
+        </div>`).join("") : `<div class="empty">No pending requests.</div>`;
+    }
+
+    function renderFriends(list) {
+      document.getElementById("friends").innerHTML = list.length ? list.map(f => `
+        <div class="friend-row">
+          ${avatar(f.inGameName, f.online)}
+          <div class="f-info"><div class="f-name">${escapeHtml(f.inGameName)} <span class="f-sub">@${escapeHtml(f.username)}</span></div>
+            <div class="f-sub">${f.playingOn ? "🟢 Playing on " + escapeHtml(f.playingOn) : (f.online ? "🟢 Online" : "Offline")} · 🏆 ${f.score} pts</div></div>
+          <div class="f-actions">
+            <button class="btn btn-ghost btn-sm" onclick="removeFriend(${f.friendshipId}, '${escapeHtml(f.inGameName)}')">Remove</button>
+          </div>
+        </div>`).join("") : `<div class="empty">No friends yet. Send a request above!</div>`;
+    }
+
+    function renderOutgoing(list) {
+      document.getElementById("outgoing").innerHTML = list.length ? list.map(r => `
+        <div class="friend-row">
+          ${avatar(r.inGameName)}
+          <div class="f-info"><div class="f-name">${escapeHtml(r.inGameName)}</div>
+            <div class="f-sub">@${escapeHtml(r.username)} · waiting for a response</div></div>
+          <div class="f-actions">
+            <button class="btn btn-ghost btn-sm" onclick="act(${r.friendshipId}, 'decline')">Cancel</button>
+          </div>
+        </div>`).join("") : `<div class="empty">No outgoing requests.</div>`;
+    }
+
+    async function sendRequest() {
+      const input = document.getElementById("target");
+      try {
+        await api("/api/friends/request", "POST", { username: input.value });
+        showMsg("Request sent to " + input.value.trim(), true);
+        input.value = "";
+        await load();
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    async function act(id, action) {
+      try {
+        await api("/api/friends/" + id + "/" + action, "POST");
+        await load();
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    async function removeFriend(id, name) {
+      if (!confirm("Remove " + name + " from your friends?")) return;
+      try {
+        await api("/api/friends/" + id, "DELETE");
+        await load();
+      } catch (e) { showMsg(e.message, false); }
+    }
+
+    document.getElementById("target").addEventListener("keydown", e => {
+      if (e.key === "Enter") sendRequest();
+    });
+
+    init();
+  </script>
+</body>
+</html>
