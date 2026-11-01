@@ -156,6 +156,7 @@ h1 { font-size: 1.8rem; margin-bottom: 6px; }
 .tabs button.active { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
 .auth-card .btn { width: 100%; padding: 12px; font-size: 1rem; }
 .hidden { display: none !important; }
+
 /* ---------- Home: map cards ---------- */
 .map-grid {
   display: grid;
