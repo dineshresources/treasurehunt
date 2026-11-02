@@ -11,6 +11,7 @@ import java.util.List;
 
 public interface TreasureRepository extends JpaRepository<Treasure, Long> {
     List<Treasure> findByMapId(Long mapId);
+    List<Treasure> findByMapIdAndWave(Long mapId, int wave);
     long countByMapIdAndCollectedByIsNull(Long mapId);
     long countByMapId(Long mapId);
 
@@ -24,4 +25,8 @@ public interface TreasureRepository extends JpaRepository<Treasure, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Treasure t SET t.collectedBy = NULL, t.collectedAt = NULL WHERE t.mapId = :mapId")
     int resetMap(@Param("mapId") Long mapId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Treasure t WHERE t.mapId = :mapId")
+    int deleteAllByMap(@Param("mapId") Long mapId);
 }

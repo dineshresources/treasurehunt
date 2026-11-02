@@ -22,6 +22,18 @@ public class MapPlayer {
 
     @Column(nullable = false)
     private LocalDateTime lastSeen = LocalDateTime.now();
+    
+    @Column(nullable = false)
+    private boolean onBoat = false;
+
+    @Column(nullable = false)
+    private int depth = 0;      // 0 = outside, 1 = underground
+
+    public int getDepth() { return depth; }
+    public void setDepth(int depth) { this.depth = depth; }
+
+    public boolean isOnBoat() { return onBoat; }
+    public void setOnBoat(boolean onBoat) { this.onBoat = onBoat; }
 
     public MapPlayer() {}
 

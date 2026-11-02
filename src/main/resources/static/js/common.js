@@ -47,6 +47,7 @@ async function renderNavbar(active) {
     ["home", "Home", "/home.html"],
     ["leaderboard", "Leaderboard", "/leaderboard.html"],
     ["friends", "Friends", "/friends.html"],
+    ["teams", "Teams", "/teams.html"],
     ["profile", "Profile", "/profile.html"]
   ];
   const nav = document.getElementById("navbar");
