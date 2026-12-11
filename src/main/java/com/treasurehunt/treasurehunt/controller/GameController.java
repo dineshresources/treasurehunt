@@ -36,8 +36,8 @@ public class GameController {
         return game.state(p.getName());
     }
 
-    @PostMapping("/move")
-    public Map<String, Integer> move(@RequestBody MoveRequest req, Principal p) {
+        @PostMapping("/move")
+    public Map<String, Object> move(@RequestBody MoveRequest req, Principal p) {
         return game.move(p.getName(), req.x(), req.y());
     }
 
